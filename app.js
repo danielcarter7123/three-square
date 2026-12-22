@@ -2,7 +2,8 @@
   const G = Logic, $ = s => document.querySelector(s), view = $('#view'), sheet = $('#sheet'), cook = $('#cook'), exam = $('#exam');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const svg = d => `<svg class="line" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-  const IC = { l: svg('<path d="M15 5l-7 7 7 7"/>'), r: svg('<path d="M9 5l7 7-7 7"/>'), d: svg('<path d="M5 9l7 7 7-7"/>'), u: svg('<path d="M5 15l7-7 7 7"/>'), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), ok: svg('<path d="M4.5 12.5l5 5L19.5 7"/>'), set: svg('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'), dots: svg('<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3.6"/>'), minus: svg('<path d="M5 12h14"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'), clock: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>'), snow: svg('<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/>') };
+  const IC = {
+    find: '<svg class="line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>', l: svg('<path d="M15 5l-7 7 7 7"/>'), r: svg('<path d="M9 5l7 7-7 7"/>'), d: svg('<path d="M5 9l7 7 7-7"/>'), u: svg('<path d="M5 15l7-7 7 7"/>'), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), ok: svg('<path d="M4.5 12.5l5 5L19.5 7"/>'), set: svg('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'), dots: svg('<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3.6"/>'), minus: svg('<path d="M5 12h14"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'), clock: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>'), snow: svg('<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/>') };
   const SLOT = { b: 'Breakfast', l: 'Lunch', d: 'Dinner', s: 'After the gym' };
   const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const today = () => G.iso(new Date()), dow = s => DAY[G.date(s).getDay()];
@@ -71,7 +72,7 @@
       <button class="round" data-a="day" data-n="1" aria-label="Next day" ${i === 6 ? 'disabled' : ''}>${IC.r}</button>
       <button class="round" data-a="settings" aria-label="Settings">${IC.set}</button>
       <div class="meter" role="img" aria-label="${ate} of ${total} grams of protein eaten"><i style="transform:scaleX(${total ? ate / total : 0})"></i></div></header>
-      ${fresh && wk.menu !== G.MENU ? `<button class="strip" data-a="shuffle"><span><b>The menu changed.</b> ${prefs.set === 'house' ? 'Beans are out.' : 'New meals are in.'} Plan this week again</span>${IC.r}</button>` : fresh && left.length ? `<a class="strip" href="#shop"><span><b>Shop first.</b> ${plural(left.length, 'thing')} at Trader Joe's, about ${money(G.toBuy(wk, prefs))}</span>${IC.r}</a>` : lastDays ? `<button class="strip" data-a="nextweek"><span><b>This plan is nearly done.</b> Plan the next seven days</span>${IC.r}</button>` : ''}
+      ${clash() ? clashStrip() : fresh && wk.menu !== G.MENU ? `<button class="strip" data-a="shuffle"><span><b>The menu changed.</b> New meals are in. Plan this week again</span>${IC.r}</button>` : fresh && left.length ? `<a class="strip" href="#shop"><span><b>Shop first.</b> ${plural(left.length, 'thing')} at Trader Joe's, about ${money(G.toBuy(wk, prefs))}</span>${IC.r}</a>` : lastDays ? `<button class="strip" data-a="nextweek"><span><b>This plan is nearly done.</b> Plan the next seven days</span>${IC.r}</button>` : ''}
       <div class="bands">${band('b')}${band('l')}${band('d')}</div>
       ${sn ? `<button class="strip" data-a="eat" data-s="s" aria-pressed="${sd}"><span><b>After the gym</b> ${esc(label(sn))}, ${sn.m.pro} g</span><i class="box" style="${sd ? 'background:#fff' : 'box-shadow:inset 0 0 0 2.5px #fff'}">${sd ? IC.ok.replace('class="line"', 'class="line" style="stroke:var(--hib);stroke-dashoffset:0"') : ''}</i></button>` : ''}
       ${th.length ? `<p class="strip night">${IC.snow}<span><b>Before bed</b> move the ${esc(th.map(p => short(p).toLowerCase()).join(' and '))} from the freezer to the fridge</span></p>` : ''}</section>`;
@@ -92,7 +93,7 @@
     }
     return `<section><header class="pagehead"><div class="row"><h1>${isNext ? 'Next week' : 'This week'}</h1><button class="round" data-a="settings" aria-label="Settings">${IC.set}</button></div>
       <div class="seg"><button data-a="thisweek" aria-pressed="${!isNext}">This week</button><button data-a="nextweek" aria-pressed="${isNext}">Next week</button></div>
-      <div class="sum"><div><b>${G.avgProtein(wk)} g</b>protein a day</div><div><b>${cooks}</b>${cooks === 1 ? 'night' : 'nights'} cooking</div><div><b>${money(each)}</b>a meal, about</div>${home ? `<div><b>${home}</b>${home === 1 ? 'meal' : 'meals'} eaten at home, about ${money(home * Math.max(0, prefs.out - each))} saved</div>` : ''}</div></header>
+      <div class="sum"><div><b>${G.avgProtein(wk)} g</b>protein a day</div><div><b>${cooks}</b>${cooks === 1 ? 'night' : 'nights'} cooking</div><div><b>${money(each)}</b>a meal, about</div>${home ? `<div><b>${home}</b>${home === 1 ? 'meal' : 'meals'} eaten at home, about ${money(home * Math.max(0, prefs.out - each))} saved</div>` : ''}</div></header>${clash() ? clashStrip() : ''}
       <div class="grid">${g}</div>
       <div class="foot"><button class="btn hot" data-a="shuffle">Shuffle the ${covers(wk, t) && wk.start < t ? 'days left' : 'whole week'}</button><a class="btn soft" href="#shop" style="text-decoration:none">See the shopping list</a>${isNext && P().cook < 6 && !Object.values(wk.got || {}).some(Boolean) ? `<button class="btn soft" data-a="morecook">Cook one more night</button>` : ''}<p>${cooks ? `${cooks === 1 ? 'One night has' : `${cooks} nights have`} a real recipe. The rest are heat and eat, or one quick pan. ` : ''}Most dinners make a second serving for the next day's lunch. Tap any plate to see it, swap it or move it.</p></div></section>`;
   };
@@ -199,14 +200,17 @@
       <div class="set"><span>Cooking for<small>Changes the list right away</small></span>${stepper('hh', p.hh, 1, 1, 4)}</div>
       <div class="set"><span>A meal out costs you<small>Used for the money saved figure</small></span>${stepper('out', '$' + p.out, 2, 8, 60)}</div>
       <h3>Your taste</h3><p class="lead" style="margin-bottom:10px">${tasteLine(p)}</p><div class="acts2"><button class="btn quiet" data-a="tastes">Fine-tune it</button><button class="btn quiet" data-a="exam">Take the taste test</button></div>
+      <h3>Foods you never eat</h3><p class="lead" style="margin-bottom:10px">${p.avoid.length ? esc(and(p.avoid.filter(k => AVOID[k]).map((k, i) => i ? low(AVOID[k]) : AVOID[k]))) + '.' : 'None yet.'}</p><div class="acts2"><button class="btn quiet" data-a="foods">Change foods</button></div>
+      <h3>Favorite meals</h3><p class="lead" style="margin-bottom:10px">${p.fav.length ? esc(and(p.fav.map(G.favorite).filter(Boolean).map((f, i) => i ? low(f.name) : f.name))) + '.' : 'Name a few and they get planned more often.'}</p><div class="acts2"><button class="btn quiet" data-a="favs">Change favorites</button></div>
       <h3>Gym days</h3><p class="lead" style="margin-bottom:10px">These days get an extra protein snack.</p><div class="days">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button data-a="gym" data-d="${d}" aria-pressed="${p.gym.includes(d)}" aria-label="${DAY[d]}">${DAY[d].slice(0, 2)}</button>`).join('')}</div>
-      <h3>Don't plan meals with</h3><div class="toggles">${Object.entries(AVOID).map(([k, t]) => `<button data-a="avoid" data-k="${k}" aria-pressed="${p.avoid.includes(k)}">${t}</button>`).join('')}</div><p class="lead" style="margin-top:10px;font-size:15px">This is for taste, not allergies. Read the label for those.</p>
       ${hidden.length ? `<h3>Meals you ruled out</h3><div class="toggles">${hidden.map(k => `<button data-a="unhide" data-id="${k}">Bring back ${esc(MEALS[k].name.toLowerCase())}</button>`).join('')}</div>` : ''}
       <h3>Aisle order</h3><p class="lead">No two Trader Joe's are laid out the same. Match yours so the list runs top to bottom.</p>${p.order.map((k, n) => `<div class="set"><span>${SECTIONS[k]}</span><div class="step"><button class="round" data-a="sec" data-n="${n}" data-by="-1" aria-label="Move ${SECTIONS[k]} up" ${n ? '' : 'disabled'}>${IC.u}</button><button class="round" data-a="sec" data-n="${n}" data-by="1" aria-label="Move ${SECTIONS[k]} down" ${n < p.order.length - 1 ? '' : 'disabled'}>${IC.d}</button></div></div>`).join('')}
       <div class="acts2" style="margin-top:22px"><button class="btn hot" data-a="replan">Plan the week again</button></div><p class="lead" style="margin-top:14px;font-size:15px">Protein and calories are added up from package labels where Trader Joe's lists them, and standard values where it does not.</p></div>`, fresh);
   };
 
   /* ---------- taste ---------- */
+  /* mid-sentence, names keep their capital */
+  const low = t => /^(BBQ|Brussels|Korean|Philly|Caesar|Cobb|French|Greek|Soyaki|Joe's)/.test(t) ? t : t[0].toLowerCase() + t.slice(1);
   const names = (p, f) => Object.keys(TASTES).filter(t => f(p.taste[t])).map(t => TASTES[t].toLowerCase());
   const and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
   const tasteLine = p => { const up = names(p, v => v === 2), no = names(p, v => v === -2); return `${up.length ? `Lots of ${esc(and(up))}.` : 'A bit of everything.'}${no.length ? ` No ${esc(and(no))}.` : ''}`; };
@@ -214,34 +218,93 @@
   const tasteRows = taste => Object.entries(TASTES).map(([t, name]) => `<div class="tasterow" role="group" aria-label="${name}"><span>${name}</span><div>${LEVELS.map(([v, l]) => `<button data-a="level" data-t="${t}" data-v="${v}" aria-pressed="${taste[t] === v}">${l}</button>`).join('')}</div></div>`).join('');
   const tasteSheet = (fresh = true) => show(`<div class="pad"><h2>Your taste</h2><p class="lead">Never keeps a meal off your plan. You can still swap it in yourself.</p>${tasteRows(P().taste)}<div class="acts2" style="margin-top:22px"><button class="btn hot" data-a="replan">Plan the week again</button></div></div>`, fresh);
 
+  /* ---------- foods to refuse and favorites ----------
+     The same two pickers sit in setup and in settings. Setup keeps the answers until the end,
+     settings saves each tap. Typing filters without redrawing, so the keyboard stays up. */
+  const plain = t => t.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '').trim();
+  const stem = w => w.replace(/(oes|ies)$/, m => m === 'ies' ? 'y' : 'o').replace(/([^s])s$/, '$1');
+  /* every word typed has to start a word in the text. 3 for the name itself, 1 for another word for it */
+  const hits = (q, name, words = '') => { const need = plain(q).split(' ').filter(Boolean).map(stem), start = t => { const a = plain(t).split(' ').map(stem); return need.length && need.every(n => a.some(w => w.startsWith(n))); }; return start(name) ? 3 : start(name + ' ' + words) ? 1 : 0; };
+  const MEAT = ['beef', 'pork', 'chicken', 'turkey', 'fish', 'shellfish'], WHICH = { b: 'breakfasts', l: 'lunches', d: 'dinners' };
+  const pref = () => ex ? { ...P(), ...ex.p } : P();
+  /* returns false when the change would leave too little to plan a week from */
+  const setPref = patch => { if (patch.avoid) { const now = { ...pref(), ...patch }, t = G.room(now).thin; if (t && patch.avoid.length > pref().avoid.length) { toast(`That leaves too few ${WHICH[t]} to plan a week.`); return false; } } if (ex) Object.assign(ex.p, patch); else { Store.savePrefs(patch); render(); } return true; };
+  const clash = () => { if (ex) return 0; const wk = week(), a = P().avoid; if (!wk) return 0; let n = 0; for (let i = Math.max(0, G.diff(wk.start, today())); i < 7; i++) for (const s of ['b', 'l', 's', 'd']) if (!eaten(wk, i, s) && G.at(wk, i, s)?.m?.tags.some(t => a.includes(t))) n++; return n; };
+  const clashStrip = () => `<button class="strip" data-a="shuffle"><span><b>${plural(clash(), 'meal')} here ${clash() > 1 ? 'have' : 'has'} food you won't eat.</b> Plan this week again</span>${IC.r}</button>`;
+  const roomLine = () => { const r = G.room(pref()), n = clash(); return `${r.fit === r.all ? `All ${r.all} meals are in play.` : `${r.fit} of ${r.all} meals still fit you.`}${n ? ` ${plural(n, 'meal')} still on your week ${n > 1 ? 'have' : 'has'} it. Plan the week again to drop ${n > 1 ? 'them' : 'it'}.` : ''}`; };
+  const chip = (a, k, t, on) => `<button data-a="${a}" data-k="${esc(k)}" aria-pressed="${on}">${esc(t)}</button>`;
+  const box = (kind, hint) => `<label class="find">${IC.find}<input type="text" data-find="${kind}" placeholder="${hint}" aria-label="${hint}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>`;
+  const foodPicker = () => { const a = pref().avoid; return `<div class="picker foods">${box('food', 'Type a food, like onions')}<div class="toggles quick">${chip('noMeat', 'x', 'No meat or fish', MEAT.every(k => a.includes(k)))}</div>${Object.entries(FOODS).map(([g, f]) => `<section><h3>${g}</h3><div class="toggles">${Object.entries(f).map(([k, t]) => chip('food', k, t, a.includes(k))).join('')}</div></section>`).join('')}<p class="none" hidden></p></div>`; };
+  const favPicker = () => `<div class="picker favs">${box('fav', 'Type a meal, like lasagna')}<div class="toggles found" hidden></div><p class="none" hidden></p><div class="toggles mine"></div><div class="popular"><h3>Popular</h3><div class="toggles"></div></div></div>`;
+  /* the parts that change on a tap */
+  const freshen = root => {
+    const f = root.querySelector('.foods'), v = root.querySelector('.favs'), a = pref().avoid, fav = pref().fav;
+    if (f) { f.querySelectorAll('[data-a=food]').forEach(b => b.setAttribute('aria-pressed', a.includes(b.dataset.k))); f.querySelector('[data-a=noMeat]').setAttribute('aria-pressed', MEAT.every(k => a.includes(k))); }
+    if (v) {
+      const at = (k, on) => chip('fav', k, G.favorite(k).name, on);
+      v.querySelector('.mine').innerHTML = fav.filter(G.favorite).map(k => at(k, true)).join('');
+      const rest = POPULAR.filter(k => !fav.includes(k)); v.querySelector('.popular .toggles').innerHTML = rest.map(k => at(k, false)).join(''); v.querySelector('.popular').hidden = !rest.length;
+    }
+    const line = root.querySelector('.roomline'); if (line) line.textContent = f ? roomLine() : '';
+    const go = root.querySelector('[data-next]'); if (go) go.textContent = (f ? a.length : fav.length) ? 'Next' : f ? 'I eat everything' : 'Skip this';
+  };
+  const firstHit = root => [...root.querySelectorAll('section button, .found button')].find(b => !b.hidden && !b.closest('[hidden]') && b.getAttribute('aria-pressed') === 'false');
+  const search = el => {
+    const root = el.closest('.picker'), q = el.value, none = root.querySelector('.none'), on = plain(q).length > 0; let n = 0;
+    if (el.dataset.find === 'food') {
+      root.querySelector('.quick').hidden = on;
+      root.querySelectorAll('section').forEach(sec => { let any = 0; sec.querySelectorAll('button').forEach(b => { const ok = !on || hits(q, b.textContent, FOODWORDS[b.dataset.k]); b.hidden = !ok; any += ok ? 1 : 0; }); sec.hidden = !any; n += any; });
+      const free = UNUSED.find(w => plain(q).length > 2 && hits(q, w)); none.textContent = free ? `No meal here uses ${free}, so you're already set.` : `I can't leave out "${q.trim()}". Check the spelling, or try a simpler word.`;
+    } else {
+      const pool = [...Object.values(DISHES).map(d => [d.name, d.name, d.words]), ...Object.values(MEALS).filter(m => m.slot !== 's' && !m.rescue && !DISHES[m.name]).map(m => [m.id, m.name, ''])];
+      /* "my mom's lasagna" should still find lasagna */
+      const long = plain(q).split(' ').filter(w => w.length > 3), find = t => pool.map(([k, name, w]) => [k, name, hits(t, name, w)]).filter(x => x[2]);
+      let got = on ? find(q) : []; if (!got.length) for (const w of long.reverse()) { got = find(w); if (got.length) break; }
+      got = got.sort((a, b) => b[2] - a[2] || !!DISHES[b[0]] - !!DISHES[a[0]] || a[1].length - b[1].length).slice(0, 8); n = got.length;
+      const out = root.querySelector('.found'); out.hidden = !n; out.innerHTML = got.map(([k, name]) => chip('fav', k, name, pref().fav.includes(k))).join('');
+      root.querySelector('.popular').style.display = on ? 'none' : ''; none.textContent = `I don't know "${q.trim()}". Try a simpler name, like soup or tacos.`;
+    }
+    none.hidden = !on || n > 0;
+    /* while something is typed, the big button adds it, so it can't be lost by moving on */
+    const go = root.closest('dialog').querySelector('[data-next]'), f = on && firstHit(root); if (go) { if (f) { go.textContent = 'Add ' + low(f.textContent); go.dataset.add = 1; } else { delete go.dataset.add; freshen(root.closest('dialog')); } }
+  };
+  document.addEventListener('input', e => { if (e.target.dataset?.find) search(e.target); });
+  document.addEventListener('keydown', e => { const el = e.target; if (e.key !== 'Enter' || !el.dataset?.find) return; e.preventDefault(); const first = firstHit(el.closest('.picker')); if (el.value.trim() && first) first.click(); else el.blur(); });
+  /* after a tap: clear what was typed, keep the keyboard if it was up */
+  const tapped = el => { const root = el.closest('dialog'), i = el.closest('.picker').querySelector('input'); if (i.value) { i.value = ''; search(i); } freshen(root); };
+  const sheetOf = (title, lead, body) => { show(`<div class="pad"><h2>${title}</h2><p class="lead">${lead}</p>${body}<footer class="pin"><p class="lead roomline" role="status"></p><div class="acts2"><button class="btn hot" data-a="replan">Plan the week again</button></div></footer></div>`); freshen(sheet); };
+
   /* the taste test. Nothing is saved until the last button */
   let ex = null, busy = false, was = '#ffc42e';
   const EAT = { 90: 'Regular', 115: 'Extra', 140: 'I lift' };
-  const startExam = () => { was = document.querySelector('meta[name="theme-color"]')?.content || was; ex = { step: 'hello', answers: [], first: !Store.S.prefs?.set, p: { avoid: Store.S.prefs?.set ? [...P().avoid] : [], cook: P().cook, hh: P().hh, target: Store.S.prefs?.set ? P().target : 115 } }; drawExam(); };
+  const startExam = () => { was = document.querySelector('meta[name="theme-color"]')?.content || was; ex = { step: 'hello', answers: [], first: !Store.S.prefs?.set, p: { avoid: Store.S.prefs?.set ? [...P().avoid] : [], fav: [...P().fav], cook: P().cook, hh: P().hh, target: Store.S.prefs?.set ? P().target : 115 } }; drawExam(); };
   const drawExam = () => {
     const n = ex.answers.length, back = `<button class="round" data-a="exback" aria-label="Back">${IC.l}</button>`, out = ex.first ? '<i></i>' : `<button class="round" data-a="exshut" aria-label="Close">${IC.x}</button>`;
     const top = (b, mid) => `<header class="extop">${b}${mid}${out}</header>`;
     let h = '';
-    if (ex.step === 'hello') h = `${top('<i></i>', '<i></i>')}<div class="exbody hello"><div class="specs"><span>${Art.meal('d_lsou')}</span><span>${Art.meal('d_stk')}</span></div><h1>What do you like to eat?</h1><p>It works like an eye exam. You see two plates and pick the one you'd rather eat. About a minute.</p></div><footer class="exfoot"><button class="btn go" data-a="exgo" data-to="avoid">Start</button>${ex.first ? '<button class="btn soft" data-a="exhouse">Skip it</button><p>Skipping gives you steak, eggs and easy comfort food, no beans.</p>' : ''}</footer>`;
-    if (ex.step === 'avoid') h = `${top(back, '<i></i>')}<div class="exbody"><h1>Anything you won't eat?</h1><p>Tap what to leave out completely.</p><div class="toggles">${Object.entries(AVOID).map(([k, t]) => `<button data-a="exavoid" data-k="${k}" aria-pressed="${ex.p.avoid.includes(k)}">${t}</button>`).join('')}</div><p class="small">This is for taste, not allergies. Read the label for those.</p></div><footer class="exfoot"><button class="btn go" data-a="exgo" data-to="pair">${ex.p.avoid.length ? 'Next' : 'I eat everything'}</button></footer>`;
+    if (ex.step === 'hello') h = `${top('<i></i>', '<i></i>')}<div class="exbody hello"><div class="specs"><span>${Art.meal('d_lsou')}</span><span>${Art.meal('d_stk')}</span></div><h1>What do you like to eat?</h1><p>Tell me what you won't eat and what you love. Then pick between plates, like an eye exam. About two minutes.</p></div><footer class="exfoot"><button class="btn go" data-a="exgo" data-to="avoid">Start</button>${ex.first ? '<button class="btn soft" data-a="exhouse">Skip it</button><p>Skipping gives you steak, eggs and easy comfort food, no beans.</p>' : ''}</footer>`;
+    if (ex.step === 'avoid') h = `${top(back, '<i></i>')}<div class="exbody"><h1>What won't you eat?</h1><p>These never show up in your plan.</p>${foodPicker()}<p class="small">This is for taste, not allergies. Trace ingredients like soybean oil aren't counted, so read the label for those.</p></div><footer class="exfoot"><p class="roomline" role="status"></p><button class="btn go" data-next data-a="exgo" data-to="favs">Next</button></footer>`;
+    if (ex.step === 'favs') h = `${top(back, '<i></i>')}<div class="exbody"><h1>What do you love?</h1><p>Name a few favorite meals. You'll get those, or the closest thing on the menu.</p>${favPicker()}</div><footer class="exfoot"><button class="btn go" data-next data-a="exgo" data-to="pair">Next</button></footer>`;
     if (ex.step === 'pair') {
-      const q = ex.q ??= G.nextPair(ex.answers, ex.p.avoid);
+      const q = ex.q ??= G.nextPair(ex.answers, ex.p.avoid, ex.p.fav);
       if (!q) { ex.step = 'basics'; return drawExam(); }
       const lens = (k, no) => `<button class="lens ${k}" data-a="expick" data-pick="${k}"><b>${no}</b><span class="glass">${Art.meal(q[k])}</span><em>${esc(MEALS[q[k]].name)}</em></button>`;
-      h = `${top(back, `<div class="prog" role="img" aria-label="Pair ${n + 1} of ${G.ASK}">${[...Array(G.ASK)].map((_, j) => `<i class="${j <= n ? 'on' : ''}"></i>`).join('')}</div>`)}<h1 class="ask">Which looks better, ${2 * n + 1} or ${2 * n + 2}?</h1><div class="pair">${lens('a', 2 * n + 1)}${lens('b', 2 * n + 2)}</div><footer class="exfoot two"><button class="btn soft" data-a="expick" data-pick="both">Both</button><button class="btn soft" data-a="expick" data-pick="no">Neither</button></footer>`;
+      h = `${top(back, `<div class="prog" role="img" aria-label="Pair ${n + 1} of ${G.asks(ex.p.fav)}">${[...Array(G.asks(ex.p.fav))].map((_, j) => `<i class="${j <= n ? 'on' : ''}"></i>`).join('')}</div>`)}<h1 class="ask">Which looks better, ${2 * n + 1} or ${2 * n + 2}?</h1><div class="pair">${lens('a', 2 * n + 1)}${lens('b', 2 * n + 2)}</div><footer class="exfoot two"><button class="btn soft" data-a="expick" data-pick="both">Both</button><button class="btn soft" data-a="expick" data-pick="no">Neither</button></footer>`;
     }
     if (ex.step === 'basics') {
       const st = (k, v, min, max) => `<div class="step"><button class="round" data-a="exnum" data-k="${k}" data-n="-1" aria-label="Less" ${ex.p[k] <= min ? 'disabled' : ''}>${IC.minus}</button><b>${v}</b><button class="round" data-a="exnum" data-k="${k}" data-n="1" aria-label="More" ${ex.p[k] >= max ? 'disabled' : ''}>${IC.plus}</button></div>`;
       h = `${top(back, '<i></i>')}<div class="exbody"><h1>Three quick ones</h1><div class="set"><span>Nights you'll cook<small>The rest are heat and eat</small></span>${st('cook', ex.p.cook, 1, 6)}</div><div class="set"><span>Cooking for</span>${st('hh', ex.p.hh, 1, 4)}</div><div class="set tall"><span>Protein</span><div class="toggles">${Object.entries(EAT).map(([g, l]) => `<button data-a="exeat" data-g="${g}" aria-pressed="${ex.p.target === +g}">${l}<small>${g} g a day</small></button>`).join('')}</div></div></div><footer class="exfoot"><button class="btn go" data-a="exgo" data-to="done">See my results</button></footer>`;
     }
     if (ex.step === 'done') {
-      ex.taste ??= G.readTaste(ex.answers);
-      const p = { ...P(), ...ex.p, taste: ex.taste }, fit = Object.values(MEALS).filter(m => m.slot === 'd' && !m.rescue && !G.never(m, p) && !p.hide[m.id] && !m.tags.some(t => p.avoid.includes(t))).sort((a, b) => G.like(b, p) - G.like(a, p)).slice(0, 3);
-      const up = names(p, v => v > 0), down = names(p, v => v < 0);
-      h = `${top(back, '<i></i>')}<div class="exbody"><h1>Here's what I got</h1><div class="three">${fit.map(m => `<figure>${Art.meal(m.id)}<figcaption>${esc(m.name)}</figcaption></figure>`).join('')}</div>${up.length ? `<p><b>More</b> ${esc(and(up))}.</p>` : '<p>You like a bit of everything.</p>'}${down.length ? `<p><b>Less</b> ${esc(and(down))}.</p>` : ''}<details ${ex.tune ? 'open' : ''}><summary>Something's off? Fix it</summary>${tasteRows(ex.taste)}</details></div><footer class="exfoot"><button class="btn go" data-a="exsave">${ex.first ? 'Build my week' : 'Plan my week again'}</button></footer>`;
+      ex.taste ??= G.readTaste(ex.answers, ex.p.fav);
+      const p = { ...P(), ...ex.p, taste: ex.taste }, loved = G.closest(p), top3 = [...new Set([...loved.map(f => f.near[0]).filter(Boolean), ...Object.values(MEALS).filter(m => m.slot === 'd' && !m.rescue && !G.never(m, p) && G.allowed(m, p)).sort((a, b) => G.like(b, p) - G.like(a, p)).map(m => m.id)])].slice(0, 3).map(id => MEALS[id]), lost = loved.filter(f => !f.near.length).map(f => low(f.name));
+      /* a taste nobody can serve them any more isn't worth promising */
+      const open = t => Object.values(MEALS).some(m => m.slot !== 's' && m.t.includes(t) && G.allowed(m, p)), shown = { ...p, taste: Object.fromEntries(Object.entries(p.taste).filter(([t]) => open(t))) };
+      const up = names(shown, v => v > 0), down = names(shown, v => v < 0), same = f => plain(MEALS[f.near[0]].name).includes(stem(plain(f.name))), kept = loved.filter(f => f.near.length && !same(f)).slice(0, 4);
+      h = `${top(back, '<i></i>')}<div class="exbody"><h1>Here's your profile</h1><div class="three">${top3.map(m => `<figure>${Art.meal(m.id)}<figcaption>${esc(m.name)}</figcaption></figure>`).join('')}</div>${up.length ? `<p><b>More</b> ${esc(and(up))}.</p>` : '<p>You like a bit of everything.</p>'}${down.length ? `<p><b>Less</b> ${esc(and(down))}.</p>` : ''}${p.avoid.length ? `<p><b>Never</b> ${esc(and(p.avoid.filter(k => AVOID[k]).map(k => low(AVOID[k]))))}.</p>` : ''}${kept.map(f => `<p><b>For ${esc(low(f.name))},</b> ${esc(and(f.near.slice(0, 2).map(id => low(MEALS[id].name))))}.</p>`).join('')}${lost.length ? `<p><b>Left out</b> ${esc(and(lost))}, because of the foods you won't eat.</p>` : ''}<details ${ex.tune ? 'open' : ''}><summary>Something's off? Fix it</summary>${tasteRows(ex.taste)}</details></div><footer class="exfoot"><button class="btn go" data-a="exsave">${ex.first ? 'Build my week' : 'Plan my week again'}</button></footer>`;
     }
     const body = exam.querySelector('.exbody'), y = ex.was === ex.step && body ? body.scrollTop : 0; ex.was = ex.step;
-    exam.className = 'at-' + ex.step; exam.innerHTML = h; if (y) exam.querySelector('.exbody').scrollTop = y;
+    exam.className = 'at-' + ex.step; exam.innerHTML = h; freshen(exam); if (y) exam.querySelector('.exbody').scrollTop = y;
     exam.querySelector('details')?.addEventListener('toggle', e => { ex.tune = e.target.open; });
     if (!exam.open) { exam.classList.remove('bye'); exam.showModal(); } bar('#3a1547');
   };
@@ -319,26 +382,31 @@
     tastes: () => tasteSheet(), exam: () => { shut(); startExam(); },
     level: e => { const v = +e.v; if (ex) { ex.taste[e.t] = v; ex.tune = true; return drawExam(); } Store.savePrefs({ taste: { [e.t]: v } }); tasteSheet(false); },
     exshut: () => endExam(),
-    exgo: e => { ex.step = e.to; ex.q = null; ex.taste = null; ex.tune = false; drawExam(); },
+    exgo: (e, el) => { if (e.add) return firstHit(exam)?.click(); ex.step = e.to; ex.q = null; ex.taste = null; ex.tune = false; drawExam(); },
     exback: () => {
       if (ex.step === 'avoid') ex.step = 'hello';
-      else if (ex.step === 'pair' && !ex.answers.length) ex.step = 'avoid';
+      else if (ex.step === 'favs') ex.step = 'avoid';
+      else if (ex.step === 'pair' && !ex.answers.length) ex.step = 'favs';
       else if (ex.step === 'done') { ex.step = 'basics'; ex.taste = null; }
       else { ex.step = 'pair'; const { pick, ...q } = ex.answers.pop() || {}; ex.q = q.a ? q : null; }
       drawExam();
     },
-    exavoid: e => { const a = ex.p.avoid; ex.p.avoid = a.includes(e.k) ? a.filter(x => x !== e.k) : [...a, e.k]; ex.answers = []; drawExam(); },
+    food: (e, el) => { const a = pref().avoid; if (setPref({ avoid: a.includes(e.k) ? a.filter(x => x !== e.k) : [...a, e.k] })) { if (ex) ex.answers = []; tapped(el); } },
+    noMeat: (e, el) => { const a = pref().avoid, all = MEAT.every(k => a.includes(k)); if (setPref({ avoid: all ? a.filter(k => !MEAT.includes(k)) : [...new Set([...a, ...MEAT])] })) { if (ex) ex.answers = []; tapped(el); } },
+    fav: (e, el) => { const f = pref().fav; if (!f.includes(e.k) && f.length >= 12) return toast('Twelve is plenty. Take one off first.'); setPref({ fav: f.includes(e.k) ? f.filter(x => x !== e.k) : [...f, e.k] }); if (ex) ex.answers = []; tapped(el); },
+    foods: () => sheetOf('Foods you never eat', "These never show up in your plan. This is for taste, not allergies. Trace ingredients like soybean oil aren't counted.", foodPicker()),
+    favs: () => sheetOf('Favorite meals', "You'll get these, or the closest thing on the menu.", favPicker()),
     exnum: e => { ex.p[e.k] += +e.n; drawExam(); }, exeat: e => { ex.p.target = +e.g; drawExam(); },
     expick: (e, el) => {
       if (busy || !ex?.q) return; busy = true;
       exam.querySelectorAll('.lens').forEach(l => l.classList.add(e.pick === 'both' || l.dataset.pick === e.pick ? 'yes' : 'no'));
       setTimeout(() => { busy = false; if (!ex?.q) return; ex.answers.push({ ...ex.q, pick: e.pick }); ex.q = null; drawExam(); }, calm() ? 0 : 240);
     },
-    exhouse: () => { Store.savePrefs({ set: 'house', taste: HOUSE.taste, avoid: HOUSE.avoid }); endExam(); route(); },
+    exhouse: () => { Store.savePrefs({ set: 'house', taste: HOUSE.taste, avoid: HOUSE.avoid, fav: [] }); endExam(); route(); },
     exsave: () => {
       const before = JSON.parse(JSON.stringify(Store.S.prefs || {})), first = ex.first;
       Store.savePrefs({ set: 'quiz', taste: ex.taste, ...ex.p, ...(first ? { gym: ex.p.target >= 140 ? P().gym : [] } : {}) }); endExam();
-      if (first) { Store.setDraft(null); route(); } else shuffle('Planned around your taste.', () => Store.savePrefs({ set: before.set, taste: { ...HOUSE.taste, ...before.taste }, avoid: before.avoid || HOUSE.avoid, cook: before.cook ?? G.DEFAULTS.cook, hh: before.hh ?? 1, target: before.target ?? G.DEFAULTS.target }));
+      if (first) { Store.setDraft(null); route(); } else shuffle('Planned around your taste.', () => Store.savePrefs({ set: before.set, taste: { ...HOUSE.taste, ...before.taste }, avoid: before.avoid || HOUSE.avoid, fav: before.fav || [], cook: before.cook ?? G.DEFAULTS.cook, hh: before.hh ?? 1, target: before.target ?? G.DEFAULTS.target }));
     },
     open: e => { const was = $('.band.open'); ui.open = e.s; const next = $(`.band[data-s="${e.s}"]`); if (!was || !next) return render(); /* toggle in place so the bands can glide */ const h = document.createElement('div'); h.innerHTML = vToday(); for (const s of [was.dataset.s, e.s]) { const o = $(`.band[data-s="${s}"]`), n = h.querySelector(`.band[data-s="${s}"]`); o.innerHTML = n.innerHTML; o.className = n.className; } },
     day: e => { const wk = week(); ui.day = Math.max(0, Math.min(6, dayIndex(wk) + +e.n)); ui.open = null; render(); },
@@ -368,7 +436,6 @@
     settings: () => settings(), close: () => shut(),
     num: e => { const lim = { target: [80, 170], hh: [1, 4], out: [8, 60], cook: [1, 6] }[e.k]; Store.savePrefs({ [e.k]: Math.max(lim[0], Math.min(lim[1], P()[e.k] + +e.n)) }); settings(false); render(); },
     gym: e => { const g = P().gym, d = +e.d; Store.savePrefs({ gym: g.includes(d) ? g.filter(x => x !== d) : [...g, d] }); settings(false); },
-    avoid: e => { const a = P().avoid; Store.savePrefs({ avoid: a.includes(e.k) ? a.filter(x => x !== e.k) : [...a, e.k] }); settings(false); },
     sec: e => { const o = [...P().order], n = +e.n, m = n + +e.by;[o[n], o[m]] = [o[m], o[n]]; Store.savePrefs({ order: o }); settings(false); render(); },
     replan: () => { shut(); shuffle(); }, shuffle: () => shuffle(), nextweek: goNext,
     morecook: () => { const n = P().cook; Store.savePrefs({ cook: n + 1 }); shuffle(`${n + 1} nights of cooking. You've got this.`, () => Store.savePrefs({ cook: n })); }, thisweek: () => { ui.start = null; ui.day = null; ui.fold = null; render(); },

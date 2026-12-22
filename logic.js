@@ -1,13 +1,13 @@
 /* Planning and shopping maths. No page code in here, so it can be tested alone.
    A week is { start, days: {0..6: {b, l, d, s}}, eaten, got, own }.
    A slot holds a meal id, '=' (lunch is last night's dinner) or 'out'. */
-const Logic = ((MEALS, PRODUCTS, HOUSE) => {
+const Logic = ((MEALS, PRODUCTS, HOUSE, CONTAINS, DISHES) => {
   const DAYS = 7, SLOTS = ['b', 'l', 's', 'd'];
-  const MENU = 3; /* raise when the menu changes enough that a drafted week should be planned afresh */
+  const MENU = 4; /* raise when the menu changes enough that a drafted week should be planned afresh */
   /* which nights get a real recipe. The others are heat and eat, or one quick pan */
   const COOK = { 1: [2], 2: [0, 4], 3: [0, 2, 4], 4: [0, 1, 3, 5], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5] };
   const BACKUP = ['skewers', 'shumai', 'burrito', 'edamame'];
-  const DEFAULTS = { target: 140, hh: 1, cook: 3, gym: [1, 2, 4, 5], avoid: HOUSE.avoid, taste: HOUSE.taste, hide: {}, order: ['produce', 'meat', 'dairy', 'bread', 'freezer', 'pantry'], out: 18, stock: {} };
+  const DEFAULTS = { target: 140, hh: 1, cook: 3, gym: [1, 2, 4, 5], avoid: HOUSE.avoid, taste: HOUSE.taste, fav: [], hide: {}, order: ['produce', 'meat', 'dairy', 'bread', 'freezer', 'pantry'], out: 18, stock: {} };
 
   /* dates are local yyyy-mm-dd strings */
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -24,6 +24,19 @@ const Logic = ((MEALS, PRODUCTS, HOUSE) => {
   /* how well a meal fits someone's taste, about -3 to 3. never: it has something they said never to */
   const like = (m, prefs) => m.t.reduce((n, t) => n + (prefs.taste[t] || 0), 0) / Math.sqrt(m.t.length || 1);
   const never = (m, prefs) => m.t.some(t => prefs.taste[t] === -2);
+
+  /* a favorite is a dish by name, or a meal here by its id */
+  const favorite = k => DISHES[k] || (MEALS[k] && { name: MEALS[k].name, t: MEALS[k].t, near: [k] }) || null;
+  /* the meals here that come closest to each favorite, leaving out anything they refuse */
+  const closest = prefs => (prefs.fav || []).map(favorite).filter(Boolean).map(f => ({ ...f, near: f.near.filter(id => MEALS[id] && allowed(MEALS[id], prefs)) }));
+
+  /* how many meals are left once refused foods are gone, and which slot is too thin to plan from */
+  const FLOOR = { b: 2, l: 2, d: 5 };
+  const room = prefs => {
+    const n = { b: 0, l: 0, d: 0 }, all = Object.values(MEALS).filter(m => n[m.slot] === 0 && !m.rescue); let fit = 0;
+    for (const m of all) if (allowed(m, prefs)) { n[m.slot]++; fit++; }
+    return { ...n, fit, all: all.length, thin: Object.keys(FLOOR).find(k => n[k] < FLOOR[k]) || null };
+  };
 
   /* what is really eaten in a slot */
   const at = (wk, i, slot) => {
@@ -56,7 +69,7 @@ const Logic = ((MEALS, PRODUCTS, HOUSE) => {
   /* shopping list rows. home = lasts for weeks and you ticked it on an earlier shop */
   const list = (wk, prefs) => {
     const n = need(wk, prefs);
-    for (const id of BACKUP) if (!n[id] && !prefs.avoid.some(t => (id === 'burrito' && t === 'eggs') || (id === 'shumai' && (t === 'soy' || t === 'shellfish')) || (id === 'edamame' && (t === 'soy' || t === 'beans')) || (id === 'shumai' && t === 'beans'))) n[id] = { units: 0, uses: [], backup: true };
+    for (const id of BACKUP) if (!n[id] && !CONTAINS[id].concat(id === 'shumai' ? CONTAINS.edamame : []).some(t => prefs.avoid.includes(t))) n[id] = { units: 0, uses: [], backup: true };
     return Object.entries(n).map(([id, x]) => {
       const p = PRODUCTS[id], count = packs(id, x.units), got = wk.got?.[id] || 0;
       const home = !got && !!prefs.stock[id] && (p.st || x.backup);
@@ -87,9 +100,9 @@ const Logic = ((MEALS, PRODUCTS, HOUSE) => {
     return w;
   };
 
-  const MAIN = { steak: 'st', tips: 'st', carne: 'st', shawarma: 'c', pollo: 'c', grchicken: 'c', chbreast: 'c', mandarin: 'c', rotisserie: 'c', kettle: 'c', bbqch: 'bbq', nuggets: 'n', meatballs: 'mb', grbeef: 'b', bulgogi: 'b', pizza: 'pz' };
+  const MAIN = { steak: 'st', tips: 'st', carne: 'st', shawarma: 'c', pollo: 'c', grchicken: 'c', chbreast: 'c', mandarin: 'c', tikka: 'c', rotisserie: 'c', carnitas: 'pk', cod: 'fi', salmon: 'fi', kettle: 'c', bbqch: 'bbq', nuggets: 'n', meatballs: 'mb', grbeef: 'b', bulgogi: 'b', pizza: 'pz' };
   const STEAK = ['steak', 'tips', 'carne'];
-  const kind = m => { const k = Object.keys(m.ing).find(x => MAIN[x]); return k ? MAIN[k] : ['salmon', 'sausage', 'tofu', 'shrimp'].find(x => m.ing[x]) || m.id; };
+  const kind = m => { const k = Object.keys(m.ing).find(x => MAIN[x]); return k ? MAIN[k] : ['sausage', 'tofu', 'shrimp'].find(x => m.ing[x]) || m.id; };
 
   /* Build a week. Some nights get a recipe, the rest are easy, and most dinners feed the next day's lunch.
      Tries many random weeks and keeps the one that wastes least, lands near the protein target
@@ -98,9 +111,10 @@ const Logic = ((MEALS, PRODUCTS, HOUSE) => {
     const r = rng(opt.seed ?? hash(start)), pick = a => a[Math.floor(r() * a.length)];
     const past = [].concat(opt.prev || []).filter(Boolean).slice(0, 2).map(w => new Set(Object.values(w.days).flatMap(d => [d.b, d.l, d.d, d.s])));
     const again = (id, w) => (past[0]?.has(id) ? w : 0) + (past[1]?.has(id) ? w * .45 : 0);
-    /* a small whim per meal, different every week, so equal choices take turns */
-    const whim = Object.fromEntries(Object.values(MEALS).map(m => [m.id, r() * 9 - like(m, prefs) * (like(m, prefs) < 0 ? 7 : 4)]));
-    const get = f => { const all = pool(prefs, m => !m.rescue && f(m)), usual = all.filter(m => !never(m, prefs)); return usual.length ? usual : all; };
+    /* a small whim per meal, different every week, so equal choices take turns. Favorites start ahead */
+    const favs = closest(prefs).filter(f => f.near.length), faved = new Set(favs.flatMap(f => f.near));
+    const whim = Object.fromEntries(Object.values(MEALS).map(m => [m.id, r() * 9 - like(m, prefs) * (like(m, prefs) < 0 && !faved.has(m.id) ? 7 : 4) - (faved.has(m.id) ? 9 : 0)]));
+    const get = f => { const all = pool(prefs, m => !m.rescue && f(m)), usual = all.filter(m => !never(m, prefs) || faved.has(m.id)), want = f({ slot: 'd' }) || f({ slot: 'd', easy: 1 }) ? 4 : 2; return usual.length >= want ? usual : all; };
     const B = get(m => m.slot === 'b'), Bq = B.filter(m => !m.wk), Bz = Bq.filter(m => m.min <= 4), Bw = B.filter(m => m.min >= 6);
     const L = get(m => m.slot === 'l'), S = get(m => m.slot === 's'), D = get(m => m.slot === 'd' && !m.easy), Q = get(m => m.slot === 'd' && m.easy);
     const any = (...a) => a.find(x => x.length) || null;
@@ -133,6 +147,7 @@ const Logic = ((MEALS, PRODUCTS, HOUSE) => {
       bad += (twice('macbox') + twice('marinara') + twice('fries')) * 9;
       if (canSteak && ![...c.d, ...c.w].some(steaky)) bad += 45;
       for (const [t, n] of loves) bad += Math.max(0, n - [...c.d, ...c.l, ...c.b, ...c.w].filter(m => m.t.includes(t)).length) * 30;
+      if (favs.length) { const on = new Set([...c.d, ...c.l, ...c.b, ...c.w].map(m => m.id)); bad += Math.max(0, Math.min(4, favs.length) - favs.filter(f => f.near.some(id => on.has(id))).length) * 26; }
       const small = [...new Set([...c.b, ...c.w, ...c.l])];
       bad += (7 - small.length) * 9; for (const m of small) bad += again(m.id, 9) + whim[m.id];
       if (c.s) bad += again(c.s.id, 5) + whim[c.s.id];
@@ -196,30 +211,33 @@ const Logic = ((MEALS, PRODUCTS, HOUSE) => {
   /* ---------- the taste test ----------
      Two plates at a time, like an eye exam. Every answer updates a guess at what the person likes, and
      the next pair is the one whose answer would teach the most. Foods they avoid never come up. */
-  const ASK = 12, KEYS = Object.keys(HOUSE.taste);
+  const ASK = 12, asks = fav => ASK - Math.min(4, (fav || []).length), KEYS = Object.keys(HOUSE.taste);
   const PLATES = ('b_cotf b_bec b_yog b_taco b_omel b_joes b_cot b_avo b_eggs b_panc b_stk b_oats b_lox l_ham l_capr l_nug l_plat l_tuna l_sw l_orzo l_tsou l_wrap l_soy ' +
-    'd_stk d_lsou d_capr d_mac d_shr d_carn d_cotp d_salm d_pizz d_ques d_tgc d_wont d_meat d_tofu d_pollo d_grch d_tsou d_shrp d_smsh d_grek d_bbow d_peps d_shaw d_lent d_tips d_ckns').split(' ');
+    'd_stk d_lsou d_capr d_mac d_shr d_carn d_cotp d_salm d_pizz d_ques d_tgc d_wont d_meat d_tofu d_pollo d_grch d_tsou d_shrp d_smsh d_grek d_bbow d_peps d_shaw d_lent d_tips d_ckns ' +
+    'd_curc d_tikk d_pane d_cod d_ctac d_cbow d_frit d_pad d_vgno d_vtor d_spro d_cavo l_ctav l_tava l_tbow l_bque b_aveg b_hash b_pbt').split(' ');
   const sig = x => 1 / (1 + Math.exp(-x)), vec = id => KEYS.map(t => MEALS[id].t.includes(t) ? 1 : 0), dot = (x, y) => x.reduce((n, v, i) => n + v * y[i], 0), minus = (x, y) => x.map((v, i) => v - y[i]);
   /* each answer as one or two statements "this pull is positive" */
   const says = ({ a, b, pick }) => { const x = vec(a), y = vec(b), neg = v => v.map(n => -n); return pick === 'a' ? [[minus(x, y), 1]] : pick === 'b' ? [[minus(y, x), 1]] : pick === 'both' ? [[x, .8], [y, .8]] : [[neg(x), .8], [neg(y), .8]]; };
+  /* every favorite they named counts as an answer too: "yes to this" */
+  const told = (answers, fav) => [...answers.flatMap(says), ...(fav || []).map(favorite).filter(Boolean).map(f => [KEYS.map(t => f.t.includes(t) ? 1 : 0), 1])];
   /* the weights that best explain every answer at once, so disliking one part of a plate does not count against the rest */
-  const weigh = answers => {
-    const w = KEYS.map(() => 0), S = answers.flatMap(says);
+  const weigh = S => {
+    const w = KEYS.map(() => 0);
     for (let k = 0; k < 400; k++) { const g = w.map(v => -.22 * v); for (const [d, c] of S) { const e = c * (1 - sig(dot(w, d))); d.forEach((v, i) => { g[i] += e * v; }); } g.forEach((v, i) => { w[i] += .12 * v; }); }
     return w;
   };
   /* how unsure we still are, as a matrix, then turned inside out */
-  const spread = (answers, w) => {
+  const spread = (S, w) => {
     const n = KEYS.length, M = KEYS.map((_, i) => [...KEYS.map((_, j) => i === j ? .22 : 0), ...KEYS.map((_, j) => i === j ? 1 : 0)]);
-    for (const [d, c] of answers.flatMap(says)) { const p = sig(dot(w, d)), q = c * p * (1 - p); for (let i = 0; i < n; i++) if (d[i]) for (let j = 0; j < n; j++) M[i][j] += q * d[i] * d[j]; }
+    for (const [d, c] of S) { const p = sig(dot(w, d)), q = c * p * (1 - p); for (let i = 0; i < n; i++) if (d[i]) for (let j = 0; j < n; j++) M[i][j] += q * d[i] * d[j]; }
     for (let i = 0; i < n; i++) { const v = M[i][i]; for (let j = 0; j < 2 * n; j++) M[i][j] /= v; for (let k = 0; k < n; k++) if (k !== i && M[k][i]) { const m = M[k][i]; for (let j = 0; j < 2 * n; j++) M[k][j] -= m * M[i][j]; } }
     return M.map(r => r.slice(n));
   };
-  const nextPair = (answers, avoid) => {
-    if (answers.length >= ASK) return null;
+  const nextPair = (answers, avoid, fav) => {
+    if (answers.length >= asks(fav)) return null;
     const used = new Set(answers.flatMap(q => [q.a, q.b])), ids = PLATES.filter(id => !used.has(id) && !MEALS[id].tags.some(t => avoid.includes(t)));
-    if (!answers.length && ids.includes('d_stk') && ids.includes('d_lsou')) return { a: 'd_stk', b: 'd_lsou' };
-    const w = weigh(answers), V = spread(answers, w), last = answers[answers.length - 1]; let best = null, top = 0;
+    if (!answers.length && !fav?.length && ids.includes('d_stk') && ids.includes('d_lsou')) return { a: 'd_stk', b: 'd_lsou' };
+    const S = told(answers, fav), w = weigh(S), V = spread(S, w), last = answers[answers.length - 1]; let best = null, top = 0;
     ids.forEach((a, i) => { for (const b of ids.slice(i + 1)) {
       if (MEALS[a].slot !== MEALS[b].slot) continue;
       const d = minus(vec(a), vec(b)), p = sig(dot(w, d)), v = dot(d, V.map(r => dot(r, d))) * p * (1 - p) * (last && MEALS[last.a].slot === MEALS[a].slot ? .85 : 1);
@@ -227,12 +245,13 @@ const Logic = ((MEALS, PRODUCTS, HOUSE) => {
     } });
     return best;
   };
-  const readTaste = answers => {
-    const w = weigh(answers), no = {}, ok = {};
+  const readTaste = (answers, fav) => {
+    const w = weigh(told(answers, fav)), no = {}, ok = {};
+    for (const f of (fav || []).map(favorite)) for (const t of f?.t || []) ok[t] = 1;
     for (const { a, b, pick } of answers) for (const id of [a, b]) for (const t of MEALS[id].t) { const m = pick === 'both' || pick === (id === a ? 'a' : 'b') ? ok : no; m[t] = (m[t] || 0) + 1; }
     /* never needs three refusals and not one yes */
     return Object.fromEntries(KEYS.map((t, i) => [t, w[i] > .95 ? 2 : w[i] > .32 ? 1 : w[i] < -.8 && no[t] >= 3 && !ok[t] ? -2 : w[i] < -.32 ? -1 : 0]));
   };
 
-  return { ASK, like, never, nextPair, readTaste, DAYS, SLOTS, MENU, BACKUP, DEFAULTS, iso, date, add, diff, hash, at, servings, dayProtein, avgProtein, need, list, thaw, toBuy, foodCost, waste, cost, plan, change, exchange, options, canLeft, withDays, packs, slack };
-})(MEALS, PRODUCTS, HOUSE);
+  return { asks, favorite, closest, room, allowed, like, never, nextPair, readTaste, DAYS, SLOTS, MENU, BACKUP, DEFAULTS, iso, date, add, diff, hash, at, servings, dayProtein, avgProtein, need, list, thaw, toBuy, foodCost, waste, cost, plan, change, exchange, options, canLeft, withDays, packs, slack };
+})(MEALS, PRODUCTS, HOUSE, CONTAINS, DISHES);
