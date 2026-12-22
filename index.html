@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Three Square</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#ffc42e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Shrikhand&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Three Square">
+<meta name="robots" content="noindex">
+</head>
+<body>
+<svg id="defs" width="0" height="0" aria-hidden="true"></svg>
+<main id="view"><p class="splash">Setting the table</p></main>
+<nav id="nav" aria-label="Main">
+  <span class="brand"><i></i>Three Square</span>
+  <a href="#today"><svg viewBox="0 0 24 24"><rect x="3" y="2.5" width="18" height="5.4" rx="1.6"/><rect x="3" y="9.3" width="18" height="5.4" rx="1.6"/><rect x="3" y="16.1" width="18" height="5.4" rx="1.6"/></svg>Today</a>
+  <a href="#week"><svg viewBox="0 0 24 24"><path d="M3 4.6C3 3.7 3.7 3 4.6 3H7v5H3zM9 3h6v5H9zM17 3h2.4c.9 0 1.6.7 1.6 1.6V8h-4zM3 10h4v4H3zM9 10h6v4H9zM17 10h4v4h-4zM3 16h4v5H4.6c-.9 0-1.6-.7-1.6-1.6zM9 16h6v5H9zM17 16h4v3.4c0 .9-.7 1.6-1.6 1.6H17z"/></svg>Week</a>
+  <a href="#shop"><svg viewBox="0 0 24 24"><path d="M4 7.5h16l-1.2 12.2A2 2 0 0 1 16.8 21.5H7.2a2 2 0 0 1-2-1.8z"/><path d="M8 9V6.5a4 4 0 0 1 8 0V9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Shop<b id="badge"></b></a>
+</nav>
+<div id="timers" aria-live="polite"></div>
+<div id="toast" role="status"></div>
+<dialog id="sheet"></dialog>
+<dialog id="cook"></dialog>
+<script src="art.js"></script>
+<script src="data.js"></script>
+<script src="logic.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+<script src="phone.js"></script>
+</body>
+</html>
