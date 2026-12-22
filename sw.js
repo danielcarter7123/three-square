@@ -1,5 +1,5 @@
 /* Keeps a copy of the whole app on the phone, so it opens with no signal. VERSION changes with every build. */
-const VERSION = 'three-square-4387e33048', FONTS = 'three-square-fonts', FILES = ["./","style.css","art.js","data.js","logic.js","store.js","app.js","phone.js","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","icon-mask.png"], FONT_CSS = 'https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Shrikhand&display=swap';
+const VERSION = 'three-square-29a73a8ed1', FONTS = 'three-square-fonts', FILES = ["./","style.css","art.js","data.js","logic.js","store.js","app.js","phone.js","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","icon-mask.png"], FONT_CSS = 'https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Shrikhand&display=swap';
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))));

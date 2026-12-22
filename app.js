@@ -1,5 +1,5 @@
 {
-  const G = Logic, $ = s => document.querySelector(s), view = $('#view'), sheet = $('#sheet'), cook = $('#cook');
+  const G = Logic, $ = s => document.querySelector(s), view = $('#view'), sheet = $('#sheet'), cook = $('#cook'), exam = $('#exam');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const svg = d => `<svg class="line" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const IC = { l: svg('<path d="M15 5l-7 7 7 7"/>'), r: svg('<path d="M9 5l7 7-7 7"/>'), d: svg('<path d="M5 9l7 7 7-7"/>'), u: svg('<path d="M5 15l7-7 7 7"/>'), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), ok: svg('<path d="M4.5 12.5l5 5L19.5 7"/>'), set: svg('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>'), dots: svg('<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3.6"/>'), minus: svg('<path d="M5 12h14"/>'), plus: svg('<path d="M12 5v14M5 12h14"/>'), clock: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>'), snow: svg('<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/>') };
@@ -71,7 +71,7 @@
       <button class="round" data-a="day" data-n="1" aria-label="Next day" ${i === 6 ? 'disabled' : ''}>${IC.r}</button>
       <button class="round" data-a="settings" aria-label="Settings">${IC.set}</button>
       <div class="meter" role="img" aria-label="${ate} of ${total} grams of protein eaten"><i style="transform:scaleX(${total ? ate / total : 0})"></i></div></header>
-      ${fresh && wk.menu !== G.MENU ? `<button class="strip" data-a="shuffle"><span><b>The menu changed.</b> Steak, mac and cheese, easier nights. Plan this week again</span>${IC.r}</button>` : fresh && left.length ? `<a class="strip" href="#shop"><span><b>Shop first.</b> ${plural(left.length, 'thing')} at Trader Joe's, about ${money(G.toBuy(wk, prefs))}</span>${IC.r}</a>` : lastDays ? `<button class="strip" data-a="nextweek"><span><b>This plan is nearly done.</b> Plan the next seven days</span>${IC.r}</button>` : ''}
+      ${fresh && wk.menu !== G.MENU ? `<button class="strip" data-a="shuffle"><span><b>The menu changed.</b> ${prefs.set === 'house' ? 'Beans are out.' : 'New meals are in.'} Plan this week again</span>${IC.r}</button>` : fresh && left.length ? `<a class="strip" href="#shop"><span><b>Shop first.</b> ${plural(left.length, 'thing')} at Trader Joe's, about ${money(G.toBuy(wk, prefs))}</span>${IC.r}</a>` : lastDays ? `<button class="strip" data-a="nextweek"><span><b>This plan is nearly done.</b> Plan the next seven days</span>${IC.r}</button>` : ''}
       <div class="bands">${band('b')}${band('l')}${band('d')}</div>
       ${sn ? `<button class="strip" data-a="eat" data-s="s" aria-pressed="${sd}"><span><b>After the gym</b> ${esc(label(sn))}, ${sn.m.pro} g</span><i class="box" style="${sd ? 'background:#fff' : 'box-shadow:inset 0 0 0 2.5px #fff'}">${sd ? IC.ok.replace('class="line"', 'class="line" style="stroke:var(--hib);stroke-dashoffset:0"') : ''}</i></button>` : ''}
       ${th.length ? `<p class="strip night">${IC.snow}<span><b>Before bed</b> move the ${esc(th.map(p => short(p).toLowerCase()).join(' and '))} from the freezer to the fridge</span></p>` : ''}</section>`;
@@ -132,6 +132,7 @@
 
   /* ---------- render ---------- */
   const render = () => {
+    if (!Store.S.prefs?.set) return; /* the taste test comes first */
     const wk = week();
     if (!wk) { view.innerHTML = `<section class="pagehead"><h1>No meals fit</h1><p class="lead" style="margin:12px 0 18px">You have ruled out too many meals to fill a week. Bring some back in settings.</p><button class="btn hot" data-a="settings">Open settings</button></section>`; return; }
     const inp = $('#own'), had = inp && { v: inp.value, f: document.activeElement === inp }, top = view.scrollTop, same = view.dataset.tab === ui.tab;
@@ -193,16 +194,62 @@
     const hidden = Object.keys(p.hide).filter(k => p.hide[k] && MEALS[k]);
     const stepper = (k, v, by, min, max) => `<div class="step"><button class="round" data-a="num" data-k="${k}" data-n="${-by}" aria-label="Less" ${p[k] <= min ? 'disabled' : ''}>${IC.minus}</button><b>${v}</b><button class="round" data-a="num" data-k="${k}" data-n="${by}" aria-label="More" ${p[k] >= max ? 'disabled' : ''}>${IC.plus}</button></div>`;
     show(`<div class="pad"><h2>Your kitchen</h2><p class="lead">Changes shape the next plan you make.</p>
-      <div class="set" style="border:0;margin-top:10px"><span>Protein a day<small>Plans aim for this. Yours has ${week() ? G.avgProtein(week()) : 0} g.</small></span>${stepper('target', p.target + ' g', 10, 120, 170)}</div>
+      <div class="set" style="border:0;margin-top:10px"><span>Protein a day<small>Plans aim for this. Yours has ${week() ? G.avgProtein(week()) : 0} g.</small></span>${stepper('target', p.target + ' g', 10, 80, 170)}</div>
       <div class="set"><span>Nights you cook<small>The other nights are heat and eat. Add one when you're ready.</small></span>${stepper('cook', p.cook, 1, 1, 6)}</div>
       <div class="set"><span>Cooking for<small>Changes the list right away</small></span>${stepper('hh', p.hh, 1, 1, 4)}</div>
       <div class="set"><span>A meal out costs you<small>Used for the money saved figure</small></span>${stepper('out', '$' + p.out, 2, 8, 60)}</div>
+      <h3>Your taste</h3><p class="lead" style="margin-bottom:10px">${tasteLine(p)}</p><div class="acts2"><button class="btn quiet" data-a="tastes">Fine-tune it</button><button class="btn quiet" data-a="exam">Take the taste test</button></div>
       <h3>Gym days</h3><p class="lead" style="margin-bottom:10px">These days get an extra protein snack.</p><div class="days">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button data-a="gym" data-d="${d}" aria-pressed="${p.gym.includes(d)}" aria-label="${DAY[d]}">${DAY[d].slice(0, 2)}</button>`).join('')}</div>
       <h3>Don't plan meals with</h3><div class="toggles">${Object.entries(AVOID).map(([k, t]) => `<button data-a="avoid" data-k="${k}" aria-pressed="${p.avoid.includes(k)}">${t}</button>`).join('')}</div><p class="lead" style="margin-top:10px;font-size:15px">This is for taste, not allergies. Read the label for those.</p>
       ${hidden.length ? `<h3>Meals you ruled out</h3><div class="toggles">${hidden.map(k => `<button data-a="unhide" data-id="${k}">Bring back ${esc(MEALS[k].name.toLowerCase())}</button>`).join('')}</div>` : ''}
       <h3>Aisle order</h3><p class="lead">No two Trader Joe's are laid out the same. Match yours so the list runs top to bottom.</p>${p.order.map((k, n) => `<div class="set"><span>${SECTIONS[k]}</span><div class="step"><button class="round" data-a="sec" data-n="${n}" data-by="-1" aria-label="Move ${SECTIONS[k]} up" ${n ? '' : 'disabled'}>${IC.u}</button><button class="round" data-a="sec" data-n="${n}" data-by="1" aria-label="Move ${SECTIONS[k]} down" ${n < p.order.length - 1 ? '' : 'disabled'}>${IC.d}</button></div></div>`).join('')}
       <div class="acts2" style="margin-top:22px"><button class="btn hot" data-a="replan">Plan the week again</button></div><p class="lead" style="margin-top:14px;font-size:15px">Protein and calories are added up from package labels where Trader Joe's lists them, and standard values where it does not.</p></div>`, fresh);
   };
+
+  /* ---------- taste ---------- */
+  const names = (p, f) => Object.keys(TASTES).filter(t => f(p.taste[t])).map(t => TASTES[t].toLowerCase());
+  const and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  const tasteLine = p => { const up = names(p, v => v === 2), no = names(p, v => v === -2); return `${up.length ? `Lots of ${esc(and(up))}.` : 'A bit of everything.'}${no.length ? ` No ${esc(and(no))}.` : ''}`; };
+  const LEVELS = [[-2, 'Never'], [-1, 'Less'], [0, 'Fine'], [1, 'Like'], [2, 'Love']];
+  const tasteRows = taste => Object.entries(TASTES).map(([t, name]) => `<div class="tasterow" role="group" aria-label="${name}"><span>${name}</span><div>${LEVELS.map(([v, l]) => `<button data-a="level" data-t="${t}" data-v="${v}" aria-pressed="${taste[t] === v}">${l}</button>`).join('')}</div></div>`).join('');
+  const tasteSheet = (fresh = true) => show(`<div class="pad"><h2>Your taste</h2><p class="lead">Never keeps a meal off your plan. You can still swap it in yourself.</p>${tasteRows(P().taste)}<div class="acts2" style="margin-top:22px"><button class="btn hot" data-a="replan">Plan the week again</button></div></div>`, fresh);
+
+  /* the taste test. Nothing is saved until the last button */
+  let ex = null, busy = false, was = '#ffc42e';
+  const EAT = { 90: 'Regular', 115: 'Extra', 140: 'I lift' };
+  const startExam = () => { was = document.querySelector('meta[name="theme-color"]')?.content || was; ex = { step: 'hello', answers: [], first: !Store.S.prefs?.set, p: { avoid: Store.S.prefs?.set ? [...P().avoid] : [], cook: P().cook, hh: P().hh, target: Store.S.prefs?.set ? P().target : 115 } }; drawExam(); };
+  const drawExam = () => {
+    const n = ex.answers.length, back = `<button class="round" data-a="exback" aria-label="Back">${IC.l}</button>`, out = ex.first ? '<i></i>' : `<button class="round" data-a="exshut" aria-label="Close">${IC.x}</button>`;
+    const top = (b, mid) => `<header class="extop">${b}${mid}${out}</header>`;
+    let h = '';
+    if (ex.step === 'hello') h = `${top('<i></i>', '<i></i>')}<div class="exbody hello"><div class="specs"><span>${Art.meal('d_lsou')}</span><span>${Art.meal('d_stk')}</span></div><h1>What do you like to eat?</h1><p>It works like an eye exam. You see two plates and pick the one you'd rather eat. About a minute.</p></div><footer class="exfoot"><button class="btn go" data-a="exgo" data-to="avoid">Start</button>${ex.first ? '<button class="btn soft" data-a="exhouse">Skip it</button><p>Skipping gives you steak, eggs and easy comfort food, no beans.</p>' : ''}</footer>`;
+    if (ex.step === 'avoid') h = `${top(back, '<i></i>')}<div class="exbody"><h1>Anything you won't eat?</h1><p>Tap what to leave out completely.</p><div class="toggles">${Object.entries(AVOID).map(([k, t]) => `<button data-a="exavoid" data-k="${k}" aria-pressed="${ex.p.avoid.includes(k)}">${t}</button>`).join('')}</div><p class="small">This is for taste, not allergies. Read the label for those.</p></div><footer class="exfoot"><button class="btn go" data-a="exgo" data-to="pair">${ex.p.avoid.length ? 'Next' : 'I eat everything'}</button></footer>`;
+    if (ex.step === 'pair') {
+      const q = ex.q ??= G.nextPair(ex.answers, ex.p.avoid);
+      if (!q) { ex.step = 'basics'; return drawExam(); }
+      const lens = (k, no) => `<button class="lens ${k}" data-a="expick" data-pick="${k}"><b>${no}</b><span class="glass">${Art.meal(q[k])}</span><em>${esc(MEALS[q[k]].name)}</em></button>`;
+      h = `${top(back, `<div class="prog" role="img" aria-label="Pair ${n + 1} of ${G.ASK}">${[...Array(G.ASK)].map((_, j) => `<i class="${j <= n ? 'on' : ''}"></i>`).join('')}</div>`)}<h1 class="ask">Which looks better, ${2 * n + 1} or ${2 * n + 2}?</h1><div class="pair">${lens('a', 2 * n + 1)}${lens('b', 2 * n + 2)}</div><footer class="exfoot two"><button class="btn soft" data-a="expick" data-pick="both">Both</button><button class="btn soft" data-a="expick" data-pick="no">Neither</button></footer>`;
+    }
+    if (ex.step === 'basics') {
+      const st = (k, v, min, max) => `<div class="step"><button class="round" data-a="exnum" data-k="${k}" data-n="-1" aria-label="Less" ${ex.p[k] <= min ? 'disabled' : ''}>${IC.minus}</button><b>${v}</b><button class="round" data-a="exnum" data-k="${k}" data-n="1" aria-label="More" ${ex.p[k] >= max ? 'disabled' : ''}>${IC.plus}</button></div>`;
+      h = `${top(back, '<i></i>')}<div class="exbody"><h1>Three quick ones</h1><div class="set"><span>Nights you'll cook<small>The rest are heat and eat</small></span>${st('cook', ex.p.cook, 1, 6)}</div><div class="set"><span>Cooking for</span>${st('hh', ex.p.hh, 1, 4)}</div><div class="set tall"><span>Protein</span><div class="toggles">${Object.entries(EAT).map(([g, l]) => `<button data-a="exeat" data-g="${g}" aria-pressed="${ex.p.target === +g}">${l}<small>${g} g a day</small></button>`).join('')}</div></div></div><footer class="exfoot"><button class="btn go" data-a="exgo" data-to="done">See my results</button></footer>`;
+    }
+    if (ex.step === 'done') {
+      ex.taste ??= G.readTaste(ex.answers);
+      const p = { ...P(), ...ex.p, taste: ex.taste }, fit = Object.values(MEALS).filter(m => m.slot === 'd' && !m.rescue && !G.never(m, p) && !p.hide[m.id] && !m.tags.some(t => p.avoid.includes(t))).sort((a, b) => G.like(b, p) - G.like(a, p)).slice(0, 3);
+      const up = names(p, v => v > 0), down = names(p, v => v < 0);
+      h = `${top(back, '<i></i>')}<div class="exbody"><h1>Here's what I got</h1><div class="three">${fit.map(m => `<figure>${Art.meal(m.id)}<figcaption>${esc(m.name)}</figcaption></figure>`).join('')}</div>${up.length ? `<p><b>More</b> ${esc(and(up))}.</p>` : '<p>You like a bit of everything.</p>'}${down.length ? `<p><b>Less</b> ${esc(and(down))}.</p>` : ''}<details ${ex.tune ? 'open' : ''}><summary>Something's off? Fix it</summary>${tasteRows(ex.taste)}</details></div><footer class="exfoot"><button class="btn go" data-a="exsave">${ex.first ? 'Build my week' : 'Plan my week again'}</button></footer>`;
+    }
+    const body = exam.querySelector('.exbody'), y = ex.was === ex.step && body ? body.scrollTop : 0; ex.was = ex.step;
+    exam.className = 'at-' + ex.step; exam.innerHTML = h; if (y) exam.querySelector('.exbody').scrollTop = y;
+    exam.querySelector('details')?.addEventListener('toggle', e => { ex.tune = e.target.open; });
+    if (!exam.open) { exam.classList.remove('bye'); exam.showModal(); } bar('#3a1547');
+  };
+  const bar = c => { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = c; };
+  const endExam = () => { ex = null; bar(was); shut(exam); };
+  exam.addEventListener('cancel', e => { e.preventDefault(); if (ex && !ex.first) endExam(); });
+  /* anyone who already had a plan before the taste test existed keeps the menu they know */
+  const settle = () => { const S = Store.S; if (!S.prefs?.set && (S.prefs || S.draft || Object.keys(S.weeks).length)) Store.savePrefs({ set: 'house', taste: HOUSE.taste, avoid: [...new Set([...(S.prefs?.avoid || []), ...HOUSE.avoid])] }); };
 
   /* ---------- cooking ---------- */
   let lock = null;
@@ -269,6 +316,30 @@
   };
 
   const A = {
+    tastes: () => tasteSheet(), exam: () => { shut(); startExam(); },
+    level: e => { const v = +e.v; if (ex) { ex.taste[e.t] = v; ex.tune = true; return drawExam(); } Store.savePrefs({ taste: { [e.t]: v } }); tasteSheet(false); },
+    exshut: () => endExam(),
+    exgo: e => { ex.step = e.to; ex.q = null; ex.taste = null; ex.tune = false; drawExam(); },
+    exback: () => {
+      if (ex.step === 'avoid') ex.step = 'hello';
+      else if (ex.step === 'pair' && !ex.answers.length) ex.step = 'avoid';
+      else if (ex.step === 'done') { ex.step = 'basics'; ex.taste = null; }
+      else { ex.step = 'pair'; const { pick, ...q } = ex.answers.pop() || {}; ex.q = q.a ? q : null; }
+      drawExam();
+    },
+    exavoid: e => { const a = ex.p.avoid; ex.p.avoid = a.includes(e.k) ? a.filter(x => x !== e.k) : [...a, e.k]; ex.answers = []; drawExam(); },
+    exnum: e => { ex.p[e.k] += +e.n; drawExam(); }, exeat: e => { ex.p.target = +e.g; drawExam(); },
+    expick: (e, el) => {
+      if (busy || !ex?.q) return; busy = true;
+      exam.querySelectorAll('.lens').forEach(l => l.classList.add(e.pick === 'both' || l.dataset.pick === e.pick ? 'yes' : 'no'));
+      setTimeout(() => { busy = false; if (!ex?.q) return; ex.answers.push({ ...ex.q, pick: e.pick }); ex.q = null; drawExam(); }, calm() ? 0 : 240);
+    },
+    exhouse: () => { Store.savePrefs({ set: 'house', taste: HOUSE.taste, avoid: HOUSE.avoid }); endExam(); route(); },
+    exsave: () => {
+      const before = JSON.parse(JSON.stringify(Store.S.prefs || {})), first = ex.first;
+      Store.savePrefs({ set: 'quiz', taste: ex.taste, ...ex.p, ...(first ? { gym: ex.p.target >= 140 ? P().gym : [] } : {}) }); endExam();
+      if (first) { Store.setDraft(null); route(); } else shuffle('Planned around your taste.', () => Store.savePrefs({ set: before.set, taste: { ...HOUSE.taste, ...before.taste }, avoid: before.avoid || HOUSE.avoid, cook: before.cook ?? G.DEFAULTS.cook, hh: before.hh ?? 1, target: before.target ?? G.DEFAULTS.target }));
+    },
     open: e => { const was = $('.band.open'); ui.open = e.s; const next = $(`.band[data-s="${e.s}"]`); if (!was || !next) return render(); /* toggle in place so the bands can glide */ const h = document.createElement('div'); h.innerHTML = vToday(); for (const s of [was.dataset.s, e.s]) { const o = $(`.band[data-s="${s}"]`), n = h.querySelector(`.band[data-s="${s}"]`); o.innerHTML = n.innerHTML; o.className = n.className; } },
     day: e => { const wk = week(); ui.day = Math.max(0, Math.min(6, dayIndex(wk) + +e.n)); ui.open = null; render(); },
     goday: e => { ui.day = +e.i; ui.open = null; location.hash = '#today'; },
@@ -295,7 +366,7 @@
     },
     unhide: e => { Store.savePrefs({ hide: { [e.id]: false } }); settings(false); render(); },
     settings: () => settings(), close: () => shut(),
-    num: e => { const lim = { target: [120, 170], hh: [1, 4], out: [8, 60], cook: [1, 6] }[e.k]; Store.savePrefs({ [e.k]: Math.max(lim[0], Math.min(lim[1], P()[e.k] + +e.n)) }); settings(false); render(); },
+    num: e => { const lim = { target: [80, 170], hh: [1, 4], out: [8, 60], cook: [1, 6] }[e.k]; Store.savePrefs({ [e.k]: Math.max(lim[0], Math.min(lim[1], P()[e.k] + +e.n)) }); settings(false); render(); },
     gym: e => { const g = P().gym, d = +e.d; Store.savePrefs({ gym: g.includes(d) ? g.filter(x => x !== d) : [...g, d] }); settings(false); },
     avoid: e => { const a = P().avoid; Store.savePrefs({ avoid: a.includes(e.k) ? a.filter(x => x !== e.k) : [...a, e.k] }); settings(false); },
     sec: e => { const o = [...P().order], n = +e.n, m = n + +e.by;[o[n], o[m]] = [o[m], o[n]]; Store.savePrefs({ order: o }); settings(false); render(); },
@@ -321,14 +392,14 @@
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled && A[b.dataset.a]) A[b.dataset.a](b.dataset, b); });
   document.addEventListener('submit', e => { e.preventDefault(); const inp = $('#own'), t = inp?.value.trim(); if (!t) return; inp.value = ''; Store.saveWeek(week(), { own: { ['o' + Date.now().toString(36)]: { t, ok: false } } }); render(); $('#own').focus(); });
-  document.addEventListener('keydown', e => { if (e.target.matches('input') || e.metaKey || e.ctrlKey || e.altKey) return; const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!n) return; if (cook.open) { const b = cook.querySelector(`[data-a="cookgo"][data-n="${n}"]`); b?.click(); } else if (!sheet.open && ui.tab === 'today') A.day({ n }); });
+  document.addEventListener('keydown', e => { if (e.target.matches('input') || e.metaKey || e.ctrlKey || e.altKey) return; const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!n) return; if (exam.open) return; if (cook.open) { const b = cook.querySelector(`[data-a="cookgo"][data-n="${n}"]`); b?.click(); } else if (!sheet.open && ui.tab === 'today') A.day({ n }); });
   addEventListener('hashchange', route);
   /* a phone left open overnight should wake up on the right day */
-  let seen = today(); document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (cook.open) keepAwake(); if (seen !== today()) { seen = today(); ui.day = null; ui.start = null; } ui.open = null; if (!sheet.open) render(); });
+  let seen = today(); document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (cook.open) keepAwake(); if (seen !== today()) { seen = today(); ui.day = null; ui.start = null; } ui.open = null; if (!sheet.open && !ex) render(); });
   addEventListener('claude:export', e => { const wk = week(); if (ui.tab === 'shop') e.detail.setRows('#list', G.list(wk, P()).map(r => ({ Item: r.p.name, Size: r.p.size, Count: r.count, Price: money2(r.p.price * r.count), Section: SECTIONS[r.p.sec], Got: r.done || r.home ? 'yes' : 'no' }))); });
   window.claude?.hot?.snapshot?.(() => ({ own: $('#own')?.value || '', start: ui.start, day: ui.day }));
 
   let up = false;
-  Store.connect(() => { if (!up) { up = true; route(); if (ui.cook) drawCook(); if (timers.length) drawTimers(); } else render(); });
-  window.claude?.hot?.ready?.(d => { if (!d) return; ui.start = d.start ?? null; ui.day = d.day ?? null; if (up) { render(); if (d.own && $('#own')) $('#own').value = d.own; } });
+  Store.connect(() => { settle(); if (!Store.S.prefs?.set) { if (!ex) startExam(); return; } if (ex?.first) endExam(); if (!up) { up = true; route(); if (ui.cook) drawCook(); if (timers.length) drawTimers(); } else render(); });
+  window.claude?.hot?.ready?.(d => { if (!d || !Store.S.prefs?.set) return; ui.start = d.start ?? null; ui.day = d.day ?? null; if (up) { render(); if (d.own && $('#own')) $('#own').value = d.own; } });
 }
