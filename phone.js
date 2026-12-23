@@ -1,6 +1,15 @@
 /* Only in the phone version: works offline, colours the status bar, and shows how to install. */
 {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+  /* A new version loads in the background, then the page swaps to it: at once if nobody has touched anything yet,
+     otherwise the next time the app is put away. Never in the middle of a quiz, a recipe or a timer. */
+  if ('serviceWorker' in navigator) {
+    const sw = navigator.serviceWorker, had = !!sw.controller; let touched = false, fresh = false;
+    for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { touched = true; }, { once: true, capture: true });
+    const busy = () => !!document.querySelector('dialog[open]') || !!document.querySelector('#timers')?.childElementCount;
+    const swap = () => { if (fresh && !(touched && busy())) location.reload(); };
+    sw.addEventListener('controllerchange', () => { if (!had || fresh) return; fresh = true; if (!touched) swap(); });
+    sw.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { document.hidden ? swap() : r.update().catch(() => { }); })).catch(() => { });
+  }
 
   const bar = document.querySelector('meta[name="theme-color"]'), view = document.getElementById('view');
   const paint = () => { let el = view.querySelector('header'); while (el) { const c = getComputedStyle(el).backgroundColor; if (c && c !== 'rgba(0, 0, 0, 0)') { bar.content = c; return; } el = el.parentElement; } };

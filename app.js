@@ -245,7 +245,7 @@
       v.querySelector('.mine').innerHTML = fav.filter(G.favorite).map(k => at(k, true)).join('');
       const rest = POPULAR.filter(k => !fav.includes(k)); v.querySelector('.popular .toggles').innerHTML = rest.map(k => at(k, false)).join(''); v.querySelector('.popular').hidden = !rest.length;
     }
-    const line = root.querySelector('.roomline'); if (line) line.textContent = f ? roomLine() : '';
+    const line = root.querySelector('.roomline'); if (line) line.innerHTML = f ? `${a.length ? `<b class="crossed">Won't eat: ${esc(and([...a].reverse().filter(k => AVOID[k]).map(k => low(AVOID[k]))))}</b>` : ''}${esc(roomLine())}` : '';
     const go = root.querySelector('[data-next]'); if (go) go.textContent = f && a.length ? `Never plan ${a.length === 1 ? 'this' : 'these ' + a.length}` : !f && fav.length ? 'Next' : f ? 'I eat everything' : 'Skip this';
   };
   const firstHit = root => [...root.querySelectorAll('section button, .found button')].find(b => !b.hidden && !b.closest('[hidden]') && b.getAttribute('aria-pressed') === 'false');
@@ -306,7 +306,7 @@
     const body = exam.querySelector('.exbody'), y = ex.was === ex.step && body ? body.scrollTop : 0; ex.was = ex.step;
     exam.className = 'at-' + ex.step; exam.innerHTML = h; freshen(exam); if (y) exam.querySelector('.exbody').scrollTop = y;
     exam.querySelector('details')?.addEventListener('toggle', e => { ex.tune = e.target.open; });
-    if (!exam.open) { exam.classList.remove('bye'); exam.showModal(); } bar(ex.step === 'avoid' ? '#a3123f' : '#3a1547');
+    if (!exam.open) { exam.classList.remove('bye'); exam.showModal(); } bar(ex.step === 'avoid' ? '#b3143f' : '#3a1547');
   };
   const bar = c => { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = c; };
   const endExam = () => { ex = null; bar(was); shut(exam); };
