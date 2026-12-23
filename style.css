@@ -179,6 +179,12 @@ body:has(#toast.on)>#timers { bottom: calc(146px + var(--sab)) }
   .exbody:has(.find input:focus) > h1, .exbody:has(.find input:focus) > p { display: none } .exbody .find { margin-top: 6px } .at-avoid .exbody h1, .at-favs .exbody h1 { font-size: 28px }
   .at-avoid .exfoot, .at-favs .exfoot { display: flex; align-items: center; gap: 16px; padding-top: 8px } .at-avoid .exfoot .roomline, .at-favs .exfoot .roomline { flex: 1; margin: 0; font-size: 15px } .at-avoid .exfoot .btn, .at-favs .exfoot .btn { flex: 1; width: auto; min-height: 48px }
 }
+/* likes wear a heart, dislikes are crossed out. The badge sits on the corner so nothing shifts on a tap */
+.picker .toggles button { position: relative } .picker [aria-pressed=true]::after { content: ''; position: absolute; top: -7px; right: -7px; width: 24px; height: 24px; border-radius: 50% }
+.favs .toggles button[aria-pressed=true], #exam .favs .toggles button[aria-pressed=true] { background: var(--yolk); color: var(--ink) } .favs [aria-pressed=true]::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M12 21C5 15.5 2 12 2 8a5 5 0 0 1 10-1.5A5 5 0 0 1 22 8c0 4-3 7.5-10 13z'/%3E%3C/svg%3E") center / 14px no-repeat var(--hib) }
+.foods .toggles button[aria-pressed=true] { text-decoration: line-through; text-decoration-thickness: 2px } .foods [aria-pressed=true]::after { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath stroke='white' stroke-width='4' stroke-linecap='round' d='M5 5l14 14M19 5L5 19'/%3E%3C/svg%3E") center / 14px no-repeat var(--ink) }
+/* the whole screen turns red while crossing foods off */
+#exam.at-avoid { background: #a3123f } #exam.at-avoid .toggles button { background: rgba(255, 255, 255, .16) } #exam.at-avoid .toggles button[aria-pressed=true] { background: #fff; color: #a3123f } #exam.at-avoid .small, #exam.at-avoid .roomline { color: #ffe3ea } #exam.at-avoid .go { background: #fff; color: #a3123f }
 
 /* phone version only: the install card */
 #install { border: 0; border-radius: 28px; padding: 28px 24px 22px; margin: auto; width: min(340px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow-y: auto; background: #3a1547; color: #fff; box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }

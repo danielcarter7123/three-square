@@ -200,8 +200,8 @@
       <div class="set"><span>Cooking for<small>Changes the list right away</small></span>${stepper('hh', p.hh, 1, 1, 4)}</div>
       <div class="set"><span>A meal out costs you<small>Used for the money saved figure</small></span>${stepper('out', '$' + p.out, 2, 8, 60)}</div>
       <h3>Your taste</h3><p class="lead" style="margin-bottom:10px">${tasteLine(p)}</p><div class="acts2"><button class="btn quiet" data-a="tastes">Fine-tune it</button><button class="btn quiet" data-a="exam">Take the taste test</button></div>
-      <h3>Foods you never eat</h3><p class="lead" style="margin-bottom:10px">${p.avoid.length ? esc(and(p.avoid.filter(k => AVOID[k]).map((k, i) => i ? low(AVOID[k]) : AVOID[k]))) + '.' : 'None yet.'}</p><div class="acts2"><button class="btn quiet" data-a="foods">Change foods</button></div>
       <h3>Favorite meals</h3><p class="lead" style="margin-bottom:10px">${p.fav.length ? esc(and(p.fav.map(G.favorite).filter(Boolean).map((f, i) => i ? low(f.name) : f.name))) + '.' : 'Name a few and they get planned more often.'}</p><div class="acts2"><button class="btn quiet" data-a="favs">Change favorites</button></div>
+      <h3>Foods you never eat</h3><p class="lead" style="margin-bottom:10px">${p.avoid.length ? esc(and(p.avoid.filter(k => AVOID[k]).map((k, i) => i ? low(AVOID[k]) : AVOID[k]))) + '.' : 'None yet.'}</p><div class="acts2"><button class="btn quiet" data-a="foods">Change foods</button></div>
       <h3>Gym days</h3><p class="lead" style="margin-bottom:10px">These days get an extra protein snack.</p><div class="days">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button data-a="gym" data-d="${d}" aria-pressed="${p.gym.includes(d)}" aria-label="${DAY[d]}">${DAY[d].slice(0, 2)}</button>`).join('')}</div>
       ${hidden.length ? `<h3>Meals you ruled out</h3><div class="toggles">${hidden.map(k => `<button data-a="unhide" data-id="${k}">Bring back ${esc(MEALS[k].name.toLowerCase())}</button>`).join('')}</div>` : ''}
       <h3>Aisle order</h3><p class="lead">No two Trader Joe's are laid out the same. Match yours so the list runs top to bottom.</p>${p.order.map((k, n) => `<div class="set"><span>${SECTIONS[k]}</span><div class="step"><button class="round" data-a="sec" data-n="${n}" data-by="-1" aria-label="Move ${SECTIONS[k]} up" ${n ? '' : 'disabled'}>${IC.u}</button><button class="round" data-a="sec" data-n="${n}" data-by="1" aria-label="Move ${SECTIONS[k]} down" ${n < p.order.length - 1 ? '' : 'disabled'}>${IC.d}</button></div></div>`).join('')}
@@ -234,7 +234,7 @@
   const roomLine = () => { const r = G.room(pref()), n = clash(); return `${r.fit === r.all ? `All ${r.all} meals are in play.` : `${r.fit} of ${r.all} meals still fit you.`}${n ? ` ${plural(n, 'meal')} still on your week ${n > 1 ? 'have' : 'has'} it. Plan the week again to drop ${n > 1 ? 'them' : 'it'}.` : ''}`; };
   const chip = (a, k, t, on) => `<button data-a="${a}" data-k="${esc(k)}" aria-pressed="${on}">${esc(t)}</button>`;
   const box = (kind, hint) => `<label class="find">${IC.find}<input type="text" data-find="${kind}" placeholder="${hint}" aria-label="${hint}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>`;
-  const foodPicker = () => { const a = pref().avoid; return `<div class="picker foods">${box('food', 'Type a food, like onions')}<div class="toggles quick">${chip('noMeat', 'x', 'No meat or fish', MEAT.every(k => a.includes(k)))}</div>${Object.entries(FOODS).map(([g, f]) => `<section><h3>${g}</h3><div class="toggles">${Object.entries(f).map(([k, t]) => chip('food', k, t, a.includes(k))).join('')}</div></section>`).join('')}<p class="none" hidden></p></div>`; };
+  const foodPicker = () => { const a = pref().avoid; return `<div class="picker foods">${box('food', 'Type a food, like onions')}<div class="toggles quick">${chip('noMeat', 'x', 'All meat and fish', MEAT.every(k => a.includes(k)))}</div>${Object.entries(FOODS).map(([g, f]) => `<section><h3>${g}</h3><div class="toggles">${Object.entries(f).map(([k, t]) => chip('food', k, t, a.includes(k))).join('')}</div></section>`).join('')}<p class="none" hidden></p></div>`; };
   const favPicker = () => `<div class="picker favs">${box('fav', 'Type a meal, like lasagna')}<div class="toggles found" hidden></div><p class="none" hidden></p><div class="toggles mine"></div><div class="popular"><h3>Popular</h3><div class="toggles"></div></div></div>`;
   /* the parts that change on a tap */
   const freshen = root => {
@@ -246,7 +246,7 @@
       const rest = POPULAR.filter(k => !fav.includes(k)); v.querySelector('.popular .toggles').innerHTML = rest.map(k => at(k, false)).join(''); v.querySelector('.popular').hidden = !rest.length;
     }
     const line = root.querySelector('.roomline'); if (line) line.textContent = f ? roomLine() : '';
-    const go = root.querySelector('[data-next]'); if (go) go.textContent = (f ? a.length : fav.length) ? 'Next' : f ? 'I eat everything' : 'Skip this';
+    const go = root.querySelector('[data-next]'); if (go) go.textContent = f && a.length ? `Never plan ${a.length === 1 ? 'this' : 'these ' + a.length}` : !f && fav.length ? 'Next' : f ? 'I eat everything' : 'Skip this';
   };
   const firstHit = root => [...root.querySelectorAll('section button, .found button')].find(b => !b.hidden && !b.closest('[hidden]') && b.getAttribute('aria-pressed') === 'false');
   const search = el => {
@@ -266,7 +266,7 @@
     }
     none.hidden = !on || n > 0;
     /* while something is typed, the big button adds it, so it can't be lost by moving on */
-    const go = root.closest('dialog').querySelector('[data-next]'), f = on && firstHit(root); if (go) { if (f) { go.textContent = 'Add ' + low(f.textContent); go.dataset.add = 1; } else { delete go.dataset.add; freshen(root.closest('dialog')); } }
+    const go = root.closest('dialog').querySelector('[data-next]'), f = on && firstHit(root); if (go) { if (f) { go.textContent = (el.dataset.find === 'food' ? 'Cross off ' : 'Add ') + low(f.textContent); go.dataset.add = 1; } else { delete go.dataset.add; freshen(root.closest('dialog')); } }
   };
   document.addEventListener('input', e => { if (e.target.dataset?.find) search(e.target); });
   document.addEventListener('keydown', e => { const el = e.target; if (e.key !== 'Enter' || !el.dataset?.find) return; e.preventDefault(); const first = firstHit(el.closest('.picker')); if (el.value.trim() && first) first.click(); else el.blur(); });
@@ -282,9 +282,9 @@
     const n = ex.answers.length, back = `<button class="round" data-a="exback" aria-label="Back">${IC.l}</button>`, out = ex.first ? '<i></i>' : `<button class="round" data-a="exshut" aria-label="Close">${IC.x}</button>`;
     const top = (b, mid) => `<header class="extop">${b}${mid}${out}</header>`;
     let h = '';
-    if (ex.step === 'hello') h = `${top('<i></i>', '<i></i>')}<div class="exbody hello"><div class="specs"><span>${Art.meal('d_lsou')}</span><span>${Art.meal('d_stk')}</span></div><h1>What do you like to eat?</h1><p>Tell me what you won't eat and what you love. Then pick between plates, like an eye exam. About two minutes.</p></div><footer class="exfoot"><button class="btn go" data-a="exgo" data-to="avoid">Start</button>${ex.first ? '<button class="btn soft" data-a="exhouse">Skip it</button><p>Skipping gives you steak, eggs and easy comfort food, no beans.</p>' : ''}</footer>`;
-    if (ex.step === 'avoid') h = `${top(back, '<i></i>')}<div class="exbody"><h1>What won't you eat?</h1><p>These never show up in your plan.</p>${foodPicker()}<p class="small">This is for taste, not allergies. Trace ingredients like soybean oil aren't counted, so read the label for those.</p></div><footer class="exfoot"><p class="roomline" role="status"></p><button class="btn go" data-next data-a="exgo" data-to="favs">Next</button></footer>`;
-    if (ex.step === 'favs') h = `${top(back, '<i></i>')}<div class="exbody"><h1>What do you love?</h1><p>Name a few favorite meals. You'll get those, or the closest thing on the menu.</p>${favPicker()}</div><footer class="exfoot"><button class="btn go" data-next data-a="exgo" data-to="pair">Next</button></footer>`;
+    if (ex.step === 'hello') h = `${top('<i></i>', '<i></i>')}<div class="exbody hello"><div class="specs"><span>${Art.meal('d_lsou')}</span><span>${Art.meal('d_stk')}</span></div><h1>What do you like to eat?</h1><p>Start with the meals you love, then cross off what you won't eat. Then pick between plates, like an eye exam. About two minutes.</p></div><footer class="exfoot"><button class="btn go" data-a="exgo" data-to="favs">Start</button>${ex.first ? '<button class="btn soft" data-a="exhouse">Skip it</button><p>Skipping gives you steak, eggs and easy comfort food, no beans.</p>' : ''}</footer>`;
+    if (ex.step === 'avoid') h = `${top(back, '<i></i>')}<div class="exbody"><h1>Now, what won't you eat?</h1><p>Tap a food to cross it off. It will never show up in your plan.</p>${foodPicker()}<p class="small">This is for taste, not allergies. Trace ingredients like soybean oil aren't counted, so read the label for those.</p></div><footer class="exfoot"><p class="roomline" role="status"></p><button class="btn go" data-next data-a="exgo" data-to="pair">Next</button></footer>`;
+    if (ex.step === 'favs') h = `${top(back, '<i></i>')}<div class="exbody"><h1>What do you love?</h1><p>Name a few favorite meals. You'll get those, or the closest thing on the menu.</p>${favPicker()}</div><footer class="exfoot"><button class="btn go" data-next data-a="exgo" data-to="avoid">Next</button></footer>`;
     if (ex.step === 'pair') {
       const q = ex.q ??= G.nextPair(ex.answers, ex.p.avoid, ex.p.fav);
       if (!q) { ex.step = 'basics'; return drawExam(); }
@@ -306,7 +306,7 @@
     const body = exam.querySelector('.exbody'), y = ex.was === ex.step && body ? body.scrollTop : 0; ex.was = ex.step;
     exam.className = 'at-' + ex.step; exam.innerHTML = h; freshen(exam); if (y) exam.querySelector('.exbody').scrollTop = y;
     exam.querySelector('details')?.addEventListener('toggle', e => { ex.tune = e.target.open; });
-    if (!exam.open) { exam.classList.remove('bye'); exam.showModal(); } bar('#3a1547');
+    if (!exam.open) { exam.classList.remove('bye'); exam.showModal(); } bar(ex.step === 'avoid' ? '#a3123f' : '#3a1547');
   };
   const bar = c => { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = c; };
   const endExam = () => { ex = null; bar(was); shut(exam); };
@@ -384,9 +384,9 @@
     exshut: () => endExam(),
     exgo: (e, el) => { if (e.add) return firstHit(exam)?.click(); ex.step = e.to; ex.q = null; ex.taste = null; ex.tune = false; drawExam(); },
     exback: () => {
-      if (ex.step === 'avoid') ex.step = 'hello';
-      else if (ex.step === 'favs') ex.step = 'avoid';
-      else if (ex.step === 'pair' && !ex.answers.length) ex.step = 'favs';
+      if (ex.step === 'favs') ex.step = 'hello';
+      else if (ex.step === 'avoid') ex.step = 'favs';
+      else if (ex.step === 'pair' && !ex.answers.length) ex.step = 'avoid';
       else if (ex.step === 'done') { ex.step = 'basics'; ex.taste = null; }
       else { ex.step = 'pair'; const { pick, ...q } = ex.answers.pop() || {}; ex.q = q.a ? q : null; }
       drawExam();
@@ -394,7 +394,7 @@
     food: (e, el) => { const a = pref().avoid; if (setPref({ avoid: a.includes(e.k) ? a.filter(x => x !== e.k) : [...a, e.k] })) { if (ex) ex.answers = []; tapped(el); } },
     noMeat: (e, el) => { const a = pref().avoid, all = MEAT.every(k => a.includes(k)); if (setPref({ avoid: all ? a.filter(k => !MEAT.includes(k)) : [...new Set([...a, ...MEAT])] })) { if (ex) ex.answers = []; tapped(el); } },
     fav: (e, el) => { const f = pref().fav; if (!f.includes(e.k) && f.length >= 12) return toast('Twelve is plenty. Take one off first.'); setPref({ fav: f.includes(e.k) ? f.filter(x => x !== e.k) : [...f, e.k] }); if (ex) ex.answers = []; tapped(el); },
-    foods: () => sheetOf('Foods you never eat', "These never show up in your plan. This is for taste, not allergies. Trace ingredients like soybean oil aren't counted.", foodPicker()),
+    foods: () => sheetOf('Foods you never eat', "Tap a food to cross it off. It never shows up in your plan. This is for taste, not allergies. Trace ingredients like soybean oil aren't counted.", foodPicker()),
     favs: () => sheetOf('Favorite meals', "You'll get these, or the closest thing on the menu.", favPicker()),
     exnum: e => { ex.p[e.k] += +e.n; drawExam(); }, exeat: e => { ex.p.target = +e.g; drawExam(); },
     expick: (e, el) => {
